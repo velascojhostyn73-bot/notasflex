@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EduStats • Dashboard de Notas Trimestrales</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #060b19;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(34, 211, 238, 0.12) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(14, 165, 233, 0.08) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #e2e8f0;
+        }
+        /* Efecto Glassmorphism */
+        .glass {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+        }
+        .glass-strong {
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(20px);
+            -webkit-backdrop-filter: blur(20px);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+        }
+        /* Ocultar flechas en inputs numéricos */
+        input[type=number]::-webkit-inner-spin-button, 
+        input[type=number]::-webkit-outer-spin-button { 
+            -webkit-appearance: none; 
+            margin: 0; 
+        }
+        input[type=number] {
+            -moz-appearance: textfield;
+        }
+        .fade-in {
+            animation: fadeIn 0.25s ease-out;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        /* Scrollbar personalizada */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(56, 189, 248, 0.25);
+            border-radius: 999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(56, 189, 248, 0.45);
+        }
+    </style>
+</head>
+<body class="font-sans antialiased min-h-screen flex flex-col">
+
+    <!-- Contenedor de notificaciones Toast -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Modal de Confirmación Personalizado -->
+    <div id="confirm-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass-strong rounded-2xl shadow-2xl max-w-sm w-full p-6 fade-in border border-rose-500/20">
+            <div class="flex items-center gap-3 text-rose-400 mb-3">
+                <div class="p-2.5 bg-rose-500/15 rounded-xl border border-rose-500/20">
+                    <i data-lucide="alert-triangle" class="w-5 h-5"></i>
+                </div>
+                <h3 id="confirm-title" class="text-lg font-bold text-white">Confirmar acción</h3>
+            </div>
+            <p id="confirm-message" class="text-slate-300 text-sm mb-6 leading-relaxed">
+                ¿Estás seguro de que deseas continuar?
+            </p>
+            <div class="flex justify-end gap-3">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl text-sm font-medium text-slate-300 hover:bg-slate-800 transition-colors">
+                    Cancelar
+                </button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-500 text-white shadow-lg shadow-rose-900/30 transition-colors">
+                    Sí, confirmar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Configuración (Escala y Porcentajes) -->
+    <div id="settings-modal" class="fixed inset-0 bg-slate-950/75 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
+        <div class="glass-strong rounded-2xl shadow-2xl max-w-md w-full p-6 fade-in border border-cyan-500/20">
+            <div class="flex items-center justify-between mb-5 pb-3 border-b border-slate-700/60">
+                <div class="flex items-center gap-2.5">
+                    <div class="p-2 bg-cyan-500/15 text-cyan-400 rounded-xl border border-cyan-500/20">
+                        <i data-lucide="sliders" class="w-5 h-5"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-white">Configuración Académica</h3>
+                </div>
+                <button id="close-settings" class="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-lg transition-colors">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="space-y-5">
+                <!-- Escala -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Escala de Calificación</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button type="button" data-scale="10" class="scale-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition-all">0 - 10</button>
+                        <button type="button" data-scale="20" class="scale-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition-all">0 - 20</button>
+                        <button type="button" data-scale="100" class="scale-btn py-2.5 px-3 rounded-xl border text-sm font-semibold transition-all">0 - 100</button>
+                    </div>
+                </div>
+
+                <!-- Porcentajes -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Porcentajes por Trimestre</label>
+                    <div class="bg-slate-900/70 p-4 rounded-xl border border-slate-700/60 space-y-3">
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-sm text-slate-300 font-medium">Actividades / Deberes (%)</span>
+                            <input id="setting-w-act" type="number" min="0" max="100" class="w-20 px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-center font-bold text-cyan-300 focus:ring-2 focus:ring-cyan-500 outline-none">
+                        </div>
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-sm text-slate-300 font-medium">Examen Trimestral (%)</span>
+                            <input id="setting-w-exam" type="number" min="0" max="100" class="w-20 px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-lg text-center font-bold text-indigo-300 focus:ring-2 focus:ring-indigo-500 outline-none">
+                        </div>
+                        <div class="pt-2 border-t border-slate-700/60 flex items-center justify-between">
+                            <div class="flex gap-3">
+                                <button type="button" id="preset-70-30" class="text-xs font-medium text-cyan-400 hover:underline">70 / 30</button>
+                                <button type="button" id="preset-60-40" class="text-xs font-medium text-cyan-400 hover:underline">60 / 40</button>
+                                <button type="button" id="preset-50-50" class="text-xs font-medium text-cyan-400 hover:underline">50 / 50</button>
+                            </div>
+                            <span id="weight-sum-badge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Total: 100%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas mínimas -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Mínimo Aprobado</label>
+                        <input id="setting-min-pass" type="number" step="0.1" class="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-xl text-sm font-bold text-emerald-300 focus:ring-2 focus:ring-emerald-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 mb-1.5">Mínimo Supletorio</label>
+                        <input id="setting-min-sup" type="number" step="0.1" class="w-full px-3 py-2 bg-slate-800/80 border border-slate-600 rounded-xl text-sm font-bold text-amber-300 focus:ring-2 focus:ring-amber-500 outline-none">
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-6">
+                <button id="save-settings" class="w-full py-2.5 px-4 bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-semibold rounded-xl shadow-lg shadow-cyan-900/30 transition-all">
+                    Guardar y Aplicar
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Header Superior -->
+    <header class="glass sticky top-0 z-30 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-400 to-indigo-600 flex items-center justify-center text-slate-950 shadow-lg shadow-cyan-500/20">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5 stroke-[2.5]"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg font-extrabold tracking-tight text-white leading-tight">
+                        Edu<span class="text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 to-indigo-400">Stats</span>
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">Panel de Control de Notas & Exámenes</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button id="btn-open-settings" class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 text-cyan-300 text-xs sm:text-sm font-medium transition-all">
+                    <i data-lucide="sliders" class="w-4 h-4"></i>
+                    <span class="hidden md:inline">Configurar</span>
+                    <span id="header-badge" class="px-1.5 py-0.5 rounded-md bg-cyan-500/15 text-cyan-300 text-[11px] font-bold">/10 • 70/30</span>
+                </button>
+                <button id="btn-reset-demo" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800/80 hover:bg-indigo-500/20 border border-slate-700 hover:border-indigo-500/40 text-slate-300 hover:text-indigo-300 text-xs sm:text-sm font-medium transition-all" title="Restablecer datos de ejemplo">
+                    <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                    <span class="hidden sm:inline">Restablecer ejemplo</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Contenido Principal -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+        <!-- Navegación por Pestañas (Tabs) + Agregar Materia -->
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <!-- Tabs -->
+            <nav class="glass p-1.5 rounded-2xl inline-flex flex-wrap gap-1 w-full lg:w-auto" role="tablist">
+                <button type="button" data-tab="t1" class="tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+                    1.er Trimestre
+                </button>
+                <button type="button" data-tab="t2" class="tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-blue-400"></span>
+                    2.do Trimestre
+                </button>
+                <button type="button" data-tab="t3" class="tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap">
+                    <span class="w-2 h-2 rounded-full bg-indigo-400"></span>
+                    3.er Trimestre
+                </button>
+                <button type="button" data-tab="summary" class="tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold transition-all flex items-center justify-center gap-2 whitespace-nowrap">
+                    <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+                    Resumen y Exámenes
+                </button>
+            </nav>
+
+            <!-- Formulario rápido para agregar materia (visible en cualquier pestaña) -->
+            <form id="add-subject-form" class="flex gap-2 w-full lg:w-auto">
+                <div class="relative flex-1 lg:w-64">
+                    <i data-lucide="book-plus" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+                    <input 
+                        id="new-subject-input" 
+                        type="text" 
+                        placeholder="Nueva materia..." 
+                        class="w-full pl-10 pr-4 py-2.5 glass rounded-xl text-sm text-white placeholder-slate-400 focus:ring-2 focus:ring-cyan-500 outline-none transition-all"
+                        required
+                    >
+                </div>
+                <button type="submit" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-cyan-900/25 flex items-center gap-1.5 transition-all whitespace-nowrap">
+                    <i data-lucide="plus" class="w-4 h-4"></i>
+                    <span>Agregar</span>
+                </button>
+            </form>
+        </div>
+
+        <!-- Contenedor dinámico de la pestaña activa -->
+        <section id="tab-content" class="fade-in">
+            <!-- Se renderiza dinámicamente -->
+        </section>
+
+    </main>
+
+    <!-- Footer -->
+    <footer class="mt-auto py-6 text-center text-xs text-slate-500 border-t border-slate-800/50">
+        <p>EduStats Dark Edition • Guardado automático local en tu navegador</p>
+    </footer>
+
+    <script>
+        /**
+         * ESTADO Y DATOS DE EJEMPLO
+         */
+        const STORAGE_KEY = 'edustats_dark_notes_v1';
+
+        const defaultState = {
+            activeTab: 'summary', // Inicia en Resumen y Exámenes para mostrar el dashboard y gráficos de inmediato
+            config: {
+                scale: 10,
+                weightAct: 70,
+                weightExam: 30,
+                minPass: 7,
+                minSup: 5
+            },
+            subjects: [
+                {
+                    id: 'sub-mat',
+                    name: 'Matemáticas',
+                    t1: { activities: ['9.0', '8.5', '9.5'], exam: '8.2' },
+                    t2: { activities: ['8.0', '8.8'], exam: '7.5' },
+                    t3: { activities: ['9.2', '9.0', '8.5'], exam: '8.8' }
+                },
+                {
+                    id: 'sub-len',
+                    name: 'Lengua y Literatura',
+                    t1: { activities: ['9.5', '9.0', '9.2'], exam: '9.0' },
+                    t2: { activities: ['8.8', '9.4'], exam: '8.6' },
+                    t3: { activities: ['9.6', '9.2'], exam: '9.4' }
+                },
+                {
+                    id: 'sub-ccnn',
+                    name: 'Ciencias Naturales',
+                    t1: { activities: ['7.5', '7.0', '8.0'], exam: '6.8' },
+                    t2: { activities: ['6.5', '7.2'], exam: '6.0' },
+                    t3: { activities: ['7.8', '8.0'], exam: '7.4' }
+                },
+                {
+                    id: 'sub-his',
+                    name: 'Historia',
+                    t1: { activities: ['6.2', '5.8'], exam: '5.5' },
+                    t2: { activities: ['5.5', '6.0'], exam: '4.8' },
+                    t3: { activities: ['6.8', '7.0'], exam: '6.2' }
+                }
+            ]
+        };
+
+        let appState = loadState();
+        let confirmCallback = null;
+
+        function loadState() {
+            try {
+                const raw = localStorage.getItem(STORAGE_KEY);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (parsed.config && Array.isArray(parsed.subjects)) {
+                        return parsed;
+                    }
+                }
+            } catch (err) {
+                console.error('Error al cargar localStorage:', err);
+            }
+            return JSON.parse(JSON.stringify(defaultState));
+        }
+
+        function saveState() {
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+            } catch (err) {
+                console.error('Error al guardar en localStorage:', err);
+            }
+        }
+
+        function showToast(msg, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const el = document.createElement('div');
+            const styles = {
+                info: 'bg-slate-800/95 border-cyan-500/40 text-cyan-100',
+                success: 'bg-emerald-950/95 border-emerald-500/40 text-emerald-200',
+                warning: 'bg-amber-950/95 border-amber-500/40 text-amber-200',
+                error: 'bg-rose-950/95 border-rose-500/40 text-rose-200'
+            };
+            el.className = `px-4 py-2.5 rounded-xl border shadow-xl text-xs sm:text-sm font-medium fade-in pointer-events-auto ${styles[type] || styles.info}`;
+            el.textContent = msg;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(8px)';
+                el.style.transition = 'all 0.25s ease';
+                setTimeout(() => el.remove(), 250);
+            }, 2500);
+        }
+
+        function openConfirm(title, message, onOk) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onOk;
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeConfirm() {
+            const modal = document.getElementById('confirm-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+            confirmCallback = null;
+        }
+
+        function escapeHtml(str) {
+            const d = document.createElement('div');
+            d.textContent = str;
+            return d.innerHTML;
+        }
+
+        /**
+         * LÓGICA DE CÁLCULO
+         */
+        function toNum(v) {
+            if (v === '' || v === null || v === undefined) return null;
+            const n = parseFloat(v);
+            return isNaN(n) ? null : n;
+        }
+
+        function fmt(v) {
+            return (v === null || isNaN(v)) ? '--' : Number(v).toFixed(2);
+        }
+
+        function calcActivitiesAvg(termObj) {
+            const nums = (termObj.activities || []).map(toNum).filter(n => n !== null);
+            if (nums.length === 0) return null;
+            return nums.reduce((a, b) => a + b, 0) / nums.length;
+        }
+
+        function calcTrimesterFinal(termObj) {
+            const actAvg = calcActivitiesAvg(termObj);
+            const exam = toNum(termObj.exam);
+            const wA = appState.config.weightAct / 100;
+            const wE = appState.config.weightExam / 100;
+
+            if (actAvg === null && exam === null) return null;
+            if (actAvg !== null && exam === null) return actAvg;
+            if (actAvg === null && exam !== null) return exam;
+            return (actAvg * wA) + (exam * wE);
+        }
+
+        function calcSubjectSummary(sub) {
+            const t1 = calcTrimesterFinal(sub.t1);
+            const t2 = calcTrimesterFinal(sub.t2);
+            const t3 = calcTrimesterFinal(sub.t3);
+
+            const validTerms = [t1, t2, t3].filter(v => v !== null);
+            const annualAvg = validTerms.length > 0 ? validTerms.reduce((a, b) => a + b, 0) / validTerms.length : null;
+
+            const exams = [toNum(sub.t1.exam), toNum(sub.t2.exam), toNum(sub.t3.exam)].filter(v => v !== null);
+            const examAvg = exams.length > 0 ? exams.reduce((a, b) => a + b, 0) / exams.length : null;
+
+            return { t1, t2, t3, annualAvg, examAvg };
+        }
+
+        function getStatus(grade) {
+            if (grade === null) {
+                return { label: 'Sin datos', text: 'text-slate-400', badge: 'bg-slate-800 text-slate-400 border-slate-700', bar: 'from-slate-500 to-slate-600' };
+            }
+            if (grade >= appState.config.minPass) {
+                return { label: 'Aprobado', text: 'text-emerald-400', badge: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', bar: 'from-emerald-400 to-cyan-400' };
+            }
+            if (grade >= appState.config.minSup) {
+                return { label: 'Supletorio', text: 'text-amber-400', badge: 'bg-amber-500/15 text-amber-300 border-amber-500/30', bar: 'from-amber-400 to-orange-400' };
+            }
+            return { label: 'Reprobado', text: 'text-rose-400', badge: 'bg-rose-500/15 text-rose-300 border-rose-500/30', bar: 'from-rose-500 to-pink-500' };
+        }
+
+        /**
+         * ACTUALIZAR UI DE PESTAÑAS Y BADGE HEADER
+         */
+        function updateHeaderAndTabs() {
+            const { scale, weightAct, weightExam } = appState.config;
+            document.getElementById('header-badge').textContent = `/${scale} • ${weightAct}/${weightExam}`;
+
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                const isActive = btn.dataset.tab === appState.activeTab;
+                if (isActive) {
+                    btn.className = 'tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-bold transition-all flex items-center justify-center gap-2 whitespace-nowrap bg-gradient-to-r from-cyan-500/20 to-indigo-500/25 text-white border border-cyan-400/40 shadow-sm';
+                } else {
+                    btn.className = 'tab-btn flex-1 lg:flex-none px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium transition-all flex items-center justify-center gap-2 whitespace-nowrap text-slate-400 hover:text-slate-200 hover:bg-slate-800/50 border border-transparent';
+                }
+            });
+        }
+
+        /**
+         * RENDERIZAR PESTAÑA DE UN TRIMESTRE (t1, t2 o t3)
+         */
+        function renderTrimesterTab(termKey) {
+            const termLabels = {
+                t1: { title: '1.er Trimestre', accent: 'text-cyan-400', ring: 'border-cyan-500/30' },
+                t2: { title: '2.do Trimestre', accent: 'text-blue-400', ring: 'border-blue-500/30' },
+                t3: { title: '3.er Trimestre', accent: 'text-indigo-400', ring: 'border-indigo-500/30' }
+            };
+            const meta = termLabels[termKey];
+            const { scale, weightAct, weightExam } = appState.config;
+
+            if (appState.subjects.length === 0) {
+                return `
+                    <div class="glass rounded-2xl p-12 text-center border border-dashed border-slate-700">
+                        <i data-lucide="folder-open" class="w-10 h-10 text-slate-500 mx-auto mb-3"></i>
+                        <h3 class="text-base font-bold text-white mb-1">Aún no tienes materias</h3>
+                        <p class="text-sm text-slate-400">Agrega una materia arriba para registrar las notas del ${meta.title}.</p>
+                    </div>
+                `;
+            }
+
+            // Promedio del trimestre actual
+            const termFinals = appState.subjects.map(s => calcTrimesterFinal(s[termKey])).filter(v => v !== null);
+            const termAvg = termFinals.length > 0 ? termFinals.reduce((a, b) => a + b, 0) / termFinals.length : null;
+            const termExams = appState.subjects.map(s => toNum(s[termKey].exam)).filter(v => v !== null);
+            const termExamAvg = termExams.length > 0 ? termExams.reduce((a, b) => a + b, 0) / termExams.length : null;
+
+            const cardsHtml = appState.subjects.map(sub => {
+                const termData = sub[termKey];
+                const actAvg = calcActivitiesAvg(termData);
+                const finalGrade = calcTrimesterFinal(termData);
+                const status = getStatus(finalGrade);
+
+                const actsInputs = (termData.activities || []).map((val, idx) => `
+                    <div class="flex items-center gap-1 bg-slate-900/70 border border-slate-700/80 rounded-xl px-2 py-1">
+                        <span class="text-[10px] font-semibold text-slate-500">A${idx + 1}</span>
+                        <input 
+                            type="number" 
+                            step="0.01" 
+                            min="0" 
+                            max="${scale}" 
+                            value="${val}" 
+                            placeholder="0"
+                            data-sub="${sub.id}"
+                            data-term="${termKey}"
+                            data-act-idx="${idx}"
+                            class="act-input w-12 bg-transparent text-center text-sm font-bold text-cyan-300 outline-none"
+                        >
+                        ${termData.activities.length > 1 ? `
+                        <button type="button" data-remove-act="${idx}" data-sub="${sub.id}" data-term="${termKey}" class="text-slate-500 hover:text-rose-400 transition-colors" title="Quitar nota">
+                            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>` : ''}
+                    </div>
+                `).join('');
+
+                return `
+                    <article class="glass rounded-2xl p-5 hover:border-cyan-500/30 transition-all fade-in">
+                        <div class="flex flex-wrap items-center justify-between gap-4 mb-4 pb-3 border-b border-slate-800/80">
+                            <div class="flex items-center gap-3">
+                                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-cyan-500/20 to-indigo-500/20 border border-cyan-500/20 flex items-center justify-center font-bold text-cyan-300">
+                                    ${escapeHtml(sub.name.charAt(0).toUpperCase())}
+                                </div>
+                                <div>
+                                    <h3 class="text-base font-bold text-white">${escapeHtml(sub.name)}</h3>
+                                    <span id="term-status-${sub.id}" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${status.badge}">
+                                        ${status.label}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div class="flex items-center gap-4">
+                                <div class="text-right">
+                                    <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Prom. Actividades (${weightAct}%)</p>
+                                    <p id="term-act-avg-${sub.id}" class="text-sm font-bold text-cyan-300">${fmt(actAvg)}</p>
+                                </div>
+                                <div class="h-8 w-px bg-slate-800"></div>
+                                <div class="text-right">
+                                    <p class="text-[10px] uppercase tracking-wider font-semibold text-slate-400">Final ${meta.title}</p>
+                                    <p id="term-final-${sub.id}" class="text-xl font-extrabold ${status.text}">${fmt(finalGrade)}</p>
+                                </div>
+                                <button type="button" data-delete-sub="${sub.id}" class="p-2 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-xl transition-colors" title="Eliminar materia">
+                                    <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 lg:grid-cols-4 gap-4 items-start">
+                            <!-- Lista de actividades -->
+                            <div class="lg:col-span-3 space-y-2">
+                                <div class="flex items-center justify-between">
+                                    <span class="text-xs font-semibold text-slate-400">Notas de Actividades / Deberes</span>
+                                    <button type="button" data-add-act="true" data-sub="${sub.id}" data-term="${termKey}" class="text-xs font-semibold text-cyan-400 hover:text-cyan-300 inline-flex items-center gap-1 transition-colors">
+                                        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+                                        Añadir nota
+                                    </button>
+                                </div>
+                                <div class="flex flex-wrap gap-2">
+                                    ${actsInputs}
+                                </div>
+                            </div>
+
+                            <!-- Examen del trimestre -->
+                            <div class="bg-indigo-950/35 border border-indigo-500/25 rounded-xl p-3">
+                                <label class="block text-[11px] font-bold uppercase tracking-wider text-indigo-300 mb-1.5">
+                                    Examen (${weightExam}%)
+                                </label>
+                                <div class="flex items-center gap-2">
+                                    <input 
+                                        type="number" 
+                                        step="0.01" 
+                                        min="0" 
+                                        max="${scale}" 
+                                        value="${termData.exam}" 
+                                        placeholder="0.00"
+                                        data-sub="${sub.id}"
+                                        data-term="${termKey}"
+                                        class="exam-input w-full px-3 py-2 bg-slate-900/90 border border-indigo-500/40 rounded-lg text-center text-base font-extrabold text-white focus:ring-2 focus:ring-indigo-400 outline-none"
+                                    >
+                                    <span class="text-xs font-semibold text-slate-400">/${scale}</span>
+                                </div>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            return `
+                <div class="space-y-5">
+                    <!-- Banner del Trimestre -->
+                    <div class="glass rounded-2xl p-5 flex flex-wrap items-center justify-between gap-4 border ${meta.ring}">
+                        <div>
+                            <h2 class="text-xl font-extrabold text-white flex items-center gap-2">
+                                <span class="${meta.accent}">${meta.title}</span>
+                                <span class="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">${appState.subjects.length} materias</span>
+                            </h2>
+                            <p class="text-xs text-slate-400 mt-1">Ponderación actual: <strong class="text-cyan-300">${weightAct}% actividades</strong> + <strong class="text-indigo-300">${weightExam}% examen</strong> • Escala sobre ${scale}</p>
+                        </div>
+                        <div class="flex items-center gap-6">
+                            <div class="text-right">
+                                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Prom. Exámenes</p>
+                                <p class="text-xl font-bold text-indigo-300">${fmt(termExamAvg)}</p>
+                            </div>
+                            <div class="h-10 w-px bg-slate-700/80"></div>
+                            <div class="text-right">
+                                <p class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Promedio General</p>
+                                <p class="text-2xl font-extrabold text-white">${fmt(termAvg)}<span class="text-xs text-slate-400 font-medium"> /${scale}</span></p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tarjetas de materias -->
+                    <div class="space-y-4">
+                        ${cardsHtml}
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * RENDERIZAR PESTAÑA "RESUMEN Y EXÁMENES"
+         */
+        function renderSummaryTab() {
+            const { scale } = appState.config;
+
+            if (appState.subjects.length === 0) {
+                return `
+                    <div class="glass rounded-2xl p-12 text-center border border-dashed border-slate-700">
+                        <i data-lucide="bar-chart-2" class="w-10 h-10 text-slate-500 mx-auto mb-3"></i>
+                        <h3 class="text-base font-bold text-white mb-1">Sin datos para mostrar</h3>
+                        <p class="text-sm text-slate-400">Agrega materias o pulsa "Restablecer ejemplo" para ver el dashboard.</p>
+                    </div>
+                `;
+            }
+
+            const rows = appState.subjects.map(sub => {
+                const stats = calcSubjectSummary(sub);
+                return { sub, stats };
+            });
+
+            // Cálculos KPI globales
+            const allFinals = rows.map(r => r.stats.annualAvg).filter(v => v !== null);
+            const globalAnnual = allFinals.length > 0 ? allFinals.reduce((a, b) => a + b, 0) / allFinals.length : null;
+
+            const allExams = [];
+            appState.subjects.forEach(s => {
+                [s.t1.exam, s.t2.exam, s.t3.exam].forEach(e => {
+                    const n = toNum(e);
+                    if (n !== null) allExams.push(n);
+                });
+            });
+            const globalExam = allExams.length > 0 ? allExams.reduce((a, b) => a + b, 0) / allExams.length : null;
+
+            const sortedByFinal = rows.filter(r => r.stats.annualAvg !== null).sort((a, b) => b.stats.annualAvg - a.stats.annualAvg);
+            const bestSub = sortedByFinal.length > 0 ? sortedByFinal[0] : null;
+            const worstSub = sortedByFinal.length > 0 ? sortedByFinal[sortedByFinal.length - 1] : null;
+
+            // Promedios por trimestre para gráfico comparativo
+            const avgArr = arr => arr.length > 0 ? arr.reduce((a, b) => a + b, 0) / arr.length : 0;
+            const avgT1 = avgArr(rows.map(r => r.stats.t1).filter(v => v !== null));
+            const avgT2 = avgArr(rows.map(r => r.stats.t2).filter(v => v !== null));
+            const avgT3 = avgArr(rows.map(r => r.stats.t3).filter(v => v !== null));
+            const avgEx = globalExam || 0;
+
+            const pct = val => Math.min(100, Math.max(0, (val / scale) * 100)).toFixed(1);
+
+            const globalStatus = getStatus(globalAnnual);
+
+            return `
+                <div class="space-y-6">
+                    <!-- KPI Cards Superiores -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                        <!-- Promedio General Anual -->
+                        <div class="glass rounded-2xl p-5 border border-cyan-500/25 relative overflow-hidden">
+                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-cyan-500/15 rounded-full blur-2xl"></div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Promedio General Anual</span>
+                                <i data-lucide="award" class="w-5 h-5 text-cyan-400"></i>
+                            </div>
+                            <div class="flex items-baseline gap-1.5">
+                                <span class="text-3xl font-extrabold text-white">${fmt(globalAnnual)}</span>
+                                <span class="text-xs text-slate-400 font-semibold">/${scale}</span>
+                            </div>
+                            <span class="inline-flex items-center mt-2 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${globalStatus.badge}">
+                                ${globalStatus.label}
+                            </span>
+                        </div>
+
+                        <!-- Promedio General de Exámenes -->
+                        <div class="glass rounded-2xl p-5 border border-indigo-500/25 relative overflow-hidden">
+                            <div class="absolute -right-6 -top-6 w-24 h-24 bg-indigo-500/15 rounded-full blur-2xl"></div>
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Prom. General Exámenes</span>
+                                <i data-lucide="file-check-2" class="w-5 h-5 text-indigo-400"></i>
+                            </div>
+                            <div class="flex items-baseline gap-1.5">
+                                <span class="text-3xl font-extrabold text-indigo-300">${fmt(globalExam)}</span>
+                                <span class="text-xs text-slate-400 font-semibold">/${scale}</span>
+                            </div>
+                            <p class="text-[11px] text-slate-400 mt-2">Basado en ${allExams.length} exámenes registrados</p>
+                        </div>
+
+                        <!-- Mejor Materia -->
+                        <div class="glass rounded-2xl p-5 border border-emerald-500/20">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Mejor Materia</span>
+                                <i data-lucide="trending-up" class="w-5 h-5 text-emerald-400"></i>
+                            </div>
+                            <p class="text-lg font-extrabold text-white truncate">${bestSub ? escapeHtml(bestSub.sub.name) : '--'}</p>
+                            <p class="text-sm font-bold text-emerald-400 mt-1">${bestSub ? `${fmt(bestSub.stats.annualAvg)} / ${scale}` : '--'}</p>
+                        </div>
+
+                        <!-- Materia más baja -->
+                        <div class="glass rounded-2xl p-5 border border-rose-500/20">
+                            <div class="flex items-center justify-between mb-2">
+                                <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Materia más baja</span>
+                                <i data-lucide="trending-down" class="w-5 h-5 text-rose-400"></i>
+                            </div>
+                            <p class="text-lg font-extrabold text-white truncate">${worstSub ? escapeHtml(worstSub.sub.name) : '--'}</p>
+                            <p class="text-sm font-bold text-rose-400 mt-1">${worstSub ? `${fmt(worstSub.stats.annualAvg)} / ${scale}` : '--'}</p>
+                        </div>
+                    </div>
+
+                    <!-- Gráficos de Barras Puros (CSS / SVG) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <!-- Gráfico 1: Comparativa de Trimestres vs Exámenes -->
+                        <div class="glass rounded-2xl p-5">
+                            <div class="flex items-center justify-between mb-5">
+                                <div>
+                                    <h3 class="text-sm font-bold text-white">Comparativa de Trimestres y Exámenes</h3>
+                                    <p class="text-xs text-slate-400">Promedio general en cada periodo vs exámenes</p>
+                                </div>
+                                <i data-lucide="bar-chart" class="w-5 h-5 text-cyan-400"></i>
+                            </div>
+                            <div class="space-y-4">
+                                <div>
+                                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                        <span class="text-cyan-300">1.er Trimestre</span>
+                                        <span class="text-white">${avgT1.toFixed(2)} / ${scale}</span>
+                                    </div>
+                                    <div class="w-full h-3.5 bg-slate-800/90 rounded-full overflow-hidden p-0.5">
+                                        <div class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-cyan-300 transition-all duration-700" style="width: ${pct(avgT1)}%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                        <span class="text-blue-300">2.do Trimestre</span>
+                                        <span class="text-white">${avgT2.toFixed(2)} / ${scale}</span>
+                                    </div>
+                                    <div class="w-full h-3.5 bg-slate-800/90 rounded-full overflow-hidden p-0.5">
+                                        <div class="h-full rounded-full bg-gradient-to-r from-blue-500 to-sky-300 transition-all duration-700" style="width: ${pct(avgT2)}%"></div>
+                                    </div>
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                        <span class="text-indigo-300">3.er Trimestre</span>
+                                        <span class="text-white">${avgT3.toFixed(2)} / ${scale}</span>
+                                    </div>
+                                    <div class="w-full h-3.5 bg-slate-800/90 rounded-full overflow-hidden p-0.5">
+                                        <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-violet-400 transition-all duration-700" style="width: ${pct(avgT3)}%"></div>
+                                    </div>
+                                </div>
+                                <div class="pt-2 border-t border-slate-800">
+                                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                                        <span class="text-amber-300">Promedio de Exámenes</span>
+                                        <span class="text-white">${avgEx.toFixed(2)} / ${scale}</span>
+                                    </div>
+                                    <div class="w-full h-3.5 bg-slate-800/90 rounded-full overflow-hidden p-0.5">
+                                        <div class="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-700" style="width: ${pct(avgEx)}%"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Gráfico 2: Rendimiento por Materia (Final vs Promedio Exámenes) -->
+                        <div class="glass rounded-2xl p-5">
+                            <div class="flex items-center justify-between mb-5">
+                                <div>
+                                    <h3 class="text-sm font-bold text-white">Rendimiento por Materia</h3>
+                                    <p class="text-xs text-slate-400">Final anual (barra superior) vs Exámenes (barra inferior)</p>
+                                </div>
+                                <div class="flex items-center gap-3 text-[10px] font-semibold">
+                                    <span class="inline-flex items-center gap-1 text-cyan-300"><span class="w-2 h-2 rounded-full bg-cyan-400"></span>Final</span>
+                                    <span class="inline-flex items-center gap-1 text-indigo-300"><span class="w-2 h-2 rounded-full bg-indigo-400"></span>Exámenes</span>
+                                </div>
+                            </div>
+                            <div class="space-y-3.5 max-h-56 overflow-y-auto pr-1">
+                                ${rows.map(({ sub, stats }) => `
+                                    <div>
+                                        <div class="flex justify-between text-xs mb-1">
+                                            <span class="font-semibold text-slate-200 truncate max-w-[60%]">${escapeHtml(sub.name)}</span>
+                                            <span class="text-slate-400 font-mono text-[11px]">
+                                                <strong class="text-cyan-300">${fmt(stats.annualAvg)}</strong> / <span class="text-indigo-300">${fmt(stats.examAvg)}</span>
+                                            </span>
+                                        </div>
+                                        <div class="space-y-1">
+                                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                                <div class="h-full rounded-full bg-gradient-to-r from-cyan-500 to-teal-300 transition-all duration-500" style="width: ${pct(stats.annualAvg || 0)}%"></div>
+                                            </div>
+                                            <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                                                <div class="h-full rounded-full bg-gradient-to-r from-indigo-500 to-purple-400 transition-all duration-500" style="width: ${pct(stats.examAvg || 0)}%"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tabla Comparativa Detallada -->
+                    <div class="glass rounded-2xl overflow-hidden">
+                        <div class="px-5 py-4 border-b border-slate-800/80 flex items-center justify-between">
+                            <div>
+                                <h3 class="text-sm font-bold text-white">Desglose Comparativo de Notas y Exámenes</h3>
+                                <p class="text-xs text-slate-400">Vista consolidada de los 3 trimestres por materia</p>
+                            </div>
+                        </div>
+                        <div class="overflow-x-auto">
+                            <table class="w-full text-left border-collapse">
+                                <thead>
+                                    <tr class="bg-slate-900/60 text-[11px] uppercase tracking-wider text-slate-400 border-b border-slate-800">
+                                        <th class="px-5 py-3.5 font-semibold">Materia</th>
+                                        <th class="px-4 py-3.5 font-semibold text-center text-cyan-400">1.er Trim.</th>
+                                        <th class="px-4 py-3.5 font-semibold text-center text-blue-400">2.do Trim.</th>
+                                        <th class="px-4 py-3.5 font-semibold text-center text-indigo-400">3.er Trim.</th>
+                                        <th class="px-4 py-3.5 font-semibold text-center text-amber-400">Prom. 3 Exámenes</th>
+                                        <th class="px-4 py-3.5 font-semibold text-center text-white">Final Anual</th>
+                                        <th class="px-4 py-3.5 font-semibold text-center">Estado</th>
+                                        <th class="px-4 py-3.5 font-semibold text-right">Acción</th>
+                                    </tr>
+                                </thead>
+                                <tbody class="divide-y divide-slate-800/60 text-sm">
+                                    ${rows.map(({ sub, stats }) => {
+                                        const st = getStatus(stats.annualAvg);
+                                        return `
+                                            <tr class="hover:bg-slate-800/35 transition-colors">
+                                                <td class="px-5 py-3.5 font-bold text-white whitespace-nowrap">${escapeHtml(sub.name)}</td>
+                                                <td class="px-4 py-3.5 text-center font-medium text-slate-300">${fmt(stats.t1)}</td>
+                                                <td class="px-4 py-3.5 text-center font-medium text-slate-300">${fmt(stats.t2)}</td>
+                                                <td class="px-4 py-3.5 text-center font-medium text-slate-300">${fmt(stats.t3)}</td>
+                                                <td class="px-4 py-3.5 text-center font-bold text-amber-300 bg-amber-500/5">${fmt(stats.examAvg)}</td>
+                                                <td class="px-4 py-3.5 text-center font-extrabold ${st.text}">${fmt(stats.annualAvg)}</td>
+                                                <td class="px-4 py-3.5 text-center">
+                                                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold border ${st.badge}">
+                                                        ${st.label}
+                                                    </span>
+                                                </td>
+                                                <td class="px-4 py-3.5 text-right">
+                                                    <button type="button" data-delete-sub="${sub.id}" class="p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors" title="Eliminar materia">
+                                                        <i data-lucide="trash-2" class="w-4 h-4"></i>
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        `;
+                                    }).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }
+
+        /**
+         * RENDERIZADO PRINCIPAL
+         */
+        function render() {
+            updateHeaderAndTabs();
+            const container = document.getElementById('tab-content');
+            if (appState.activeTab === 'summary') {
+                container.innerHTML = renderSummaryTab();
+            } else {
+                container.innerHTML = renderTrimesterTab(appState.activeTab);
+            }
+            lucide.createIcons();
+        }
+
+        /**
+         * EVENTOS
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            render();
+
+            // Cambio de pestañas
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    appState.activeTab = btn.dataset.tab;
+                    saveState();
+                    render();
+                });
+            });
+
+            // Agregar materia
+            document.getElementById('add-subject-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const input = document.getElementById('new-subject-input');
+                const name = input.value.trim();
+                if (!name) return;
+
+                appState.subjects.push({
+                    id: 'sub-' + Date.now(),
+                    name,
+                    t1: { activities: [''], exam: '' },
+                    t2: { activities: [''], exam: '' },
+                    t3: { activities: [''], exam: '' }
+                });
+                input.value = '';
+                saveState();
+                render();
+                showToast(`"${name}" agregada`, 'success');
+            });
+
+            // Restablecer datos de ejemplo
+            document.getElementById('btn-reset-demo').addEventListener('click', () => {
+                openConfirm(
+                    'Restablecer datos de ejemplo',
+                    'Se restaurarán las 4 materias de ejemplo con sus notas originales y la configuración por defecto.',
+                    () => {
+                        appState = JSON.parse(JSON.stringify(defaultState));
+                        saveState();
+                        render();
+                        showToast('Datos de ejemplo restablecidos', 'success');
+                    }
+                );
+            });
+
+            // Delegación de eventos en tab-content
+            const tabContent = document.getElementById('tab-content');
+
+            tabContent.addEventListener('input', (e) => {
+                const target = e.target;
+                const scale = appState.config.scale;
+
+                if (target.classList.contains('act-input') || target.classList.contains('exam-input')) {
+                    const subId = target.dataset.sub;
+                    const term = target.dataset.term;
+                    let val = target.value;
+
+                    if (val !== '' && parseFloat(val) > scale) {
+                        val = scale.toString();
+                        target.value = val;
+                    }
+                    if (val !== '' && parseFloat(val) < 0) {
+                        val = '0';
+                        target.value = val;
+                    }
+
+                    const sub = appState.subjects.find(s => s.id === subId);
+                    if (!sub) return;
+
+                    if (target.classList.contains('act-input')) {
+                        const idx = parseInt(target.dataset.actIdx);
+                        sub[term].activities[idx] = val;
+                    } else {
+                        sub[term].exam = val;
+                    }
+
+                    saveState();
+
+                    // Actualización rápida sin perder foco del input
+                    const actAvg = calcActivitiesAvg(sub[term]);
+                    const finalGrade = calcTrimesterFinal(sub[term]);
+                    const st = getStatus(finalGrade);
+
+                    const elAct = document.getElementById(`term-act-avg-${sub.id}`);
+                    const elFin = document.getElementById(`term-final-${sub.id}`);
+                    const elSt = document.getElementById(`term-status-${sub.id}`);
+                    if (elAct) elAct.textContent = fmt(actAvg);
+                    if (elFin) {
+                        elFin.textContent = fmt(finalGrade);
+                        elFin.className = `text-xl font-extrabold ${st.text}`;
+                    }
+                    if (elSt) {
+                        elSt.textContent = st.label;
+                        elSt.className = `inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${st.badge}`;
+                    }
+                }
+            });
+
+            tabContent.addEventListener('click', (e) => {
+                // Eliminar materia
+                const delBtn = e.target.closest('[data-delete-sub]');
+                if (delBtn) {
+                    const id = delBtn.dataset.deleteSub;
+                    const sub = appState.subjects.find(s => s.id === id);
+                    if (!sub) return;
+                    openConfirm(
+                        'Eliminar materia',
+                        `¿Seguro que deseas eliminar "${sub.name}" y todas sus notas?`,
+                        () => {
+                            appState.subjects = appState.subjects.filter(s => s.id !== id);
+                            saveState();
+                            render();
+                            showToast(`"${sub.name}" eliminada`, 'info');
+                        }
+                    );
+                    return;
+                }
+
+                // Añadir actividad
+                const addActBtn = e.target.closest('[data-add-act]');
+                if (addActBtn) {
+                    const subId = addActBtn.dataset.sub;
+                    const term = addActBtn.dataset.term;
+                    const sub = appState.subjects.find(s => s.id === subId);
+                    if (sub) {
+                        sub[term].activities.push('');
+                        saveState();
+                        render();
+                    }
+                    return;
+                }
+
+                // Quitar actividad
+                const remActBtn = e.target.closest('[data-remove-act]');
+                if (remActBtn) {
+                    const subId = remActBtn.dataset.sub;
+                    const term = remActBtn.dataset.term;
+                    const idx = parseInt(remActBtn.dataset.removeAct);
+                    const sub = appState.subjects.find(s => s.id === subId);
+                    if (sub && sub[term].activities.length > 1) {
+                        sub[term].activities.splice(idx, 1);
+                        saveState();
+                        render();
+                    }
+                }
+            });
+
+            // Modal Confirmación
+            document.getElementById('confirm-cancel').addEventListener('click', closeConfirm);
+            document.getElementById('confirm-ok').addEventListener('click', () => {
+                if (confirmCallback) confirmCallback();
+                closeConfirm();
+            });
+
+            // Modal Configuración
+            const settingsModal = document.getElementById('settings-modal');
+            let tempScale = appState.config.scale;
+
+            const paintScaleBtns = () => {
+                document.querySelectorAll('.scale-btn').forEach(btn => {
+                    const s = parseInt(btn.dataset.scale);
+                    if (s === tempScale) {
+                        btn.className = 'scale-btn py-2.5 px-3 rounded-xl border-2 border-cyan-400 bg-cyan-500/20 text-cyan-200 text-sm font-bold transition-all';
+                    } else {
+                        btn.className = 'scale-btn py-2.5 px-3 rounded-xl border border-slate-700 bg-slate-800/60 text-slate-400 hover:text-white text-sm font-semibold transition-all';
+                    }
+                });
+            };
+
+            const paintWeightBadge = () => {
+                const wA = parseInt(document.getElementById('setting-w-act').value) || 0;
+                const wE = parseInt(document.getElementById('setting-w-exam').value) || 0;
+                const sum = wA + wE;
+                const badge = document.getElementById('weight-sum-badge');
+                badge.textContent = `Total: ${sum}%`;
+                badge.className = sum === 100
+                    ? 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30'
+                    : 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30';
+            };
+
+            document.getElementById('btn-open-settings').addEventListener('click', () => {
+                tempScale = appState.config.scale;
+                paintScaleBtns();
+                document.getElementById('setting-w-act').value = appState.config.weightAct;
+                document.getElementById('setting-w-exam').value = appState.config.weightExam;
+                document.getElementById('setting-min-pass').value = appState.config.minPass;
+                document.getElementById('setting-min-sup').value = appState.config.minSup;
+                paintWeightBadge();
+                settingsModal.classList.remove('hidden');
+                settingsModal.classList.add('flex');
+            });
+
+            document.getElementById('close-settings').addEventListener('click', () => {
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+            });
+
+            document.querySelectorAll('.scale-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    tempScale = parseInt(btn.dataset.scale);
+                    paintScaleBtns();
+                    if (tempScale === 10) {
+                        document.getElementById('setting-min-pass').value = 7;
+                        document.getElementById('setting-min-sup').value = 5;
+                    } else if (tempScale === 20) {
+                        document.getElementById('setting-min-pass').value = 14;
+                        document.getElementById('setting-min-sup').value = 10;
+                    } else {
+                        document.getElementById('setting-min-pass').value = 70;
+                        document.getElementById('setting-min-sup').value = 50;
+                    }
+                });
+            });
+
+            document.getElementById('setting-w-act').addEventListener('input', paintWeightBadge);
+            document.getElementById('setting-w-exam').addEventListener('input', paintWeightBadge);
+
+            document.getElementById('preset-70-30').addEventListener('click', () => {
+                document.getElementById('setting-w-act').value = 70;
+                document.getElementById('setting-w-exam').value = 30;
+                paintWeightBadge();
+            });
+            document.getElementById('preset-60-40').addEventListener('click', () => {
+                document.getElementById('setting-w-act').value = 60;
+                document.getElementById('setting-w-exam').value = 40;
+                paintWeightBadge();
+            });
+            document.getElementById('preset-50-50').addEventListener('click', () => {
+                document.getElementById('setting-w-act').value = 50;
+                document.getElementById('setting-w-exam').value = 50;
+                paintWeightBadge();
+            });
+
+            document.getElementById('save-settings').addEventListener('click', () => {
+                const wA = parseInt(document.getElementById('setting-w-act').value) || 0;
+                const wE = parseInt(document.getElementById('setting-w-exam').value) || 0;
+                if (wA + wE !== 100) {
+                    showToast('Los porcentajes deben sumar 100%', 'warning');
+                    return;
+                }
+                appState.config.scale = tempScale;
+                appState.config.weightAct = wA;
+                appState.config.weightExam = wE;
+                appState.config.minPass = parseFloat(document.getElementById('setting-min-pass').value) || 0;
+                appState.config.minSup = parseFloat(document.getElementById('setting-min-sup').value) || 0;
+
+                saveState();
+                render();
+                settingsModal.classList.add('hidden');
+                settingsModal.classList.remove('flex');
+                showToast('Configuración actualizada', 'success');
+            });
+        });
+    </script>
+</body>
+</html>
